@@ -1,5 +1,5 @@
 from datetime import datetime
-from sqlalchemy import DateTime, Float, ForeignKey, Integer, JSON, String, Text, func
+from sqlalchemy import DateTime, Float, ForeignKey, JSON, String, Text, func
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 from app.db import Base
 
@@ -31,12 +31,14 @@ class ApplicationRecord(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     cv_id: Mapped[int] = mapped_column(ForeignKey("cv_documents.id"))
     job_id: Mapped[int] = mapped_column(ForeignKey("job_postings.id"))
-    status: Mapped[str] = mapped_column(String(50), default="saved")
+    status: Mapped[str] = mapped_column(String(50), default="analyzed")
     compatibility_score: Mapped[float] = mapped_column(Float, default=0.0)
     match_breakdown: Mapped[dict] = mapped_column(JSON, default=dict)
     notes: Mapped[str] = mapped_column(Text, default="")
     interview_at: Mapped[datetime | None] = mapped_column(DateTime, nullable=True)
-    updated_at: Mapped[datetime] = mapped_column(DateTime, server_default=func.now(), onupdate=func.now())
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime, server_default=func.now(), onupdate=func.now()
+    )
 
     cv: Mapped[CVDocument] = relationship()
     job: Mapped[JobPosting] = relationship()

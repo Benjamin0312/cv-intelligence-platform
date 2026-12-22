@@ -19,7 +19,6 @@
     </header>
 
     <div class="grid md:grid-cols-2 gap-6">
-      <!-- Form -->
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg">
         <h2 class="text-lg font-semibold mb-4">Analyze a Job Match</h2>
         <form id="analyzeForm" class="space-y-4">
@@ -62,7 +61,6 @@
         </form>
       </section>
 
-      <!-- Results -->
       <section class="bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg flex flex-col">
         <h2 class="text-lg font-semibold mb-4">Match Breakdown</h2>
         <div id="emptyState" class="text-sm text-slate-500 my-auto text-center py-12">
@@ -80,12 +78,23 @@
             </div>
           </div>
 
-          <div id="breakdownList" class="space-y-2 max-h-80 overflow-y-auto pr-1"></div>
+          <div id="breakdownList" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+
+          <div id="aiSummaryBox" class="p-3.5 rounded-xl bg-slate-950 border border-slate-800 text-xs text-slate-300"></div>
+
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">CV Improvements</h3>
+            <ul id="improvementsList" class="list-disc list-inside space-y-1 text-xs text-slate-300"></ul>
+          </div>
+
+          <div>
+            <h3 class="text-xs font-semibold uppercase tracking-wider text-slate-400 mb-2">Interview Prep</h3>
+            <div id="questionsList" class="space-y-2 max-h-56 overflow-y-auto pr-1"></div>
+          </div>
         </div>
       </section>
     </div>
 
-    <!-- Tracker -->
     <section class="mt-8 bg-slate-900 border border-slate-800 rounded-2xl p-6 shadow-lg">
       <div class="flex items-center justify-between mb-4">
         <h2 class="text-lg font-semibold">Application Tracker</h2>
@@ -157,6 +166,20 @@
             </span>
           </div>
         `).join("");
+
+        document.getElementById("aiSummaryBox").textContent =
+          `[${data.mode}] ${data.summary || ""}`;
+
+        document.getElementById("improvementsList").innerHTML =
+          (data.cv_improvements || []).map(tip => `<li>${tip}</li>`).join("");
+
+        document.getElementById("questionsList").innerHTML =
+          (data.interview_questions || []).map(q => `
+            <div class="p-2.5 rounded-xl bg-slate-950 border border-slate-800 text-xs">
+              <span class="uppercase text-[10px] font-semibold text-emerald-400">${q.category} — ${q.focus_area}</span>
+              <p class="text-slate-200 mt-0.5">${q.question}</p>
+            </div>
+          `).join("");
 
         loadApplications();
       } catch (ex) {

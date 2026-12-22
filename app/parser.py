@@ -31,5 +31,4 @@ def extract_skills(text: str) -> list[str]:
         pattern = r"\b" + re.escape(skill) + r"\b"
         if re.search(pattern, lower):
             found.append(skill.title() if len(skill) > 3 else skill.upper())
-    # Deduplicate while preserving order
     return list(dict.fromkeys(found))

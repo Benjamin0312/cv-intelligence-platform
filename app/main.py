@@ -5,10 +5,11 @@ from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 from sqlalchemy.orm import Session
 
+from app.ai_engine import analyze_with_ai
 from app.db import Base, engine, get_db
 from app.matching import Requirement, compute_match
 from app.models import ApplicationRecord, CVDocument, JobPosting
-from app.parser import extract_skills, extract_text_from_file
+from app.parser import extract_text_from_file
 
 app = FastAPI(title="CV & Job Intelligence Platform", version="1.0.0")
 
@@ -32,6 +33,19 @@ def health():
     return {"status": "ok"}
 
 
+@app.post("/api/v1/match/preview")
+def match_preview(cv_skills: list[str], requirements: list[dict]):
+    reqs = [
+        Requirement(
+            name=r["name"],
+            weight=float(r.get("weight", 1.0)),
+            required=bool(r.get("required", True)),
+        )
+        for r in requirements
+    ]
+    return compute_match(cv_skills, reqs)
+
+
 @app.post("/api/v1/analyze")
 async def analyze_application(
     job_title: str = Form(...),
@@ -50,26 +64,26 @@ async def analyze_application(
         filename = cv_file.filename
 
     if not raw_cv:
-        raise HTTPException(status_code=400, detail="Please upload a CV file or paste CV text.")
-
-    cv_skills = extract_skills(raw_cv)
-    jd_skills = extract_skills(job_description)
-
-    if not jd_skills:
         raise HTTPException(
-            status_code=400,
-            detail="No recognizable skills found in the job description. Try including specific technologies or skills.",
+            status_code=400, detail="Please upload a CV file or paste CV text."
         )
 
-    requirements = [Requirement(name=s, weight=1.0, required=True) for s in jd_skills]
-    result = compute_match(cv_skills, requirements)
+    analysis = analyze_with_ai(
+        cv_text=raw_cv,
+        job_description=job_description,
+        job_title=job_title,
+        company=company,
+    )
 
-    cv_doc = CVDocument(filename=filename, raw_text=raw_cv, skills_json=cv_skills)
+    breakdown_payload = [item.model_dump() for item in analysis.breakdown]
+    questions_payload = [q.model_dump() for q in analysis.interview_questions]
+
+    cv_doc = CVDocument(filename=filename, raw_text=raw_cv, skills_json=analysis.cv_skills)
     job_doc = JobPosting(
         title=job_title,
         company=company,
         raw_text=job_description,
-        requirements_json=jd_skills,
+        requirements_json=analysis.job_requirements,
     )
     db.add_all([cv_doc, job_doc])
     db.flush()
@@ -78,8 +92,15 @@ async def analyze_application(
         cv_id=cv_doc.id,
         job_id=job_doc.id,
         status="analyzed",
-        compatibility_score=result["score"],
-        match_breakdown=result,
+        compatibility_score=analysis.score,
+        match_breakdown={
+            "score": analysis.score,
+            "summary": analysis.summary,
+            "breakdown": breakdown_payload,
+            "cv_improvements": analysis.cv_improvements,
+            "interview_questions": questions_payload,
+            "mode": analysis.mode,
+        },
     )
     db.add(record)
     db.commit()
@@ -89,9 +110,13 @@ async def analyze_application(
         "id": record.id,
         "job_title": job_title,
         "company": company,
-        "cv_skills": cv_skills,
-        "score": result["score"],
-        "breakdown": result["breakdown"],
+        "mode": analysis.mode,
+        "summary": analysis.summary,
+        "cv_skills": analysis.cv_skills,
+        "score": analysis.score,
+        "breakdown": breakdown_payload,
+        "cv_improvements": analysis.cv_improvements,
+        "interview_questions": questions_payload,
         "status": record.status,
     }
 

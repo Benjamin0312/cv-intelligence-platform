@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     database_url: str = _normalize_db_url(
         os.getenv("DATABASE_URL", "sqlite:///./cv_intel.db")
     )
+    gemini_api_key: str = os.getenv("GEMINI_API_KEY", "")
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
 

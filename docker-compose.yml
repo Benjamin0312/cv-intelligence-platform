@@ -27,6 +27,7 @@ services:
         condition: service_healthy
     environment:
       DATABASE_URL: postgresql+psycopg://${POSTGRES_USER:-cv_user}:${POSTGRES_PASSWORD:-cv_pass_change_me}@db:5432/${POSTGRES_DB:-cv_intelligence}
+      GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       PYTHONPATH: /app
     ports:
       - "8001:8000"
@@ -35,4 +36,4 @@ services:
       - ./tests:/app/tests
 
 volumes:
-  pgdata: null
+  pgdata:
