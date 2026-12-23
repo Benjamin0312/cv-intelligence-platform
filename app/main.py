@@ -10,6 +10,8 @@ from app.db import Base, engine, get_db
 from app.matching import Requirement, compute_match
 from app.models import ApplicationRecord, CVDocument, JobPosting
 from app.parser import extract_text_from_file
+from app.models import ApplicationRecord, CVDocument, FeedbackEntry, JobPosting
+
 
 app = FastAPI(title="CV & Job Intelligence Platform", version="1.0.0")
 
@@ -148,4 +150,87 @@ def update_status(app_id: int, payload: StatusUpdate, db: Session = Depends(get_
         raise HTTPException(status_code=404, detail="Application not found")
     row.status = payload.status
     db.commit()
-    return {"id": row.id, "status": row.status}
+
+    
+
+class FeedbackCreate(BaseModel):
+    name: str
+    role: str = ""
+    rating: int = 5
+    comment: str
+    consent_public: bool = True
+
+
+class FeedbackApprovalUpdate(BaseModel):
+    approved: bool
+
+
+@app.post("/api/v1/feedback", status_code=201)
+def create_feedback(payload: FeedbackCreate, db: Session = Depends(get_db)):
+    name = payload.name.strip()
+    comment = payload.comment.strip()
+    role = payload.role.strip()
+    rating = max(1, min(5, int(payload.rating)))
+
+    if not name or not comment:
+        raise HTTPException(
+            status_code=400, detail="Name and review comment are required."
+        )
+    if len(comment) > 600:
+        raise HTTPException(
+            status_code=400, detail="Review comment must be 600 characters or fewer."
+        )
+
+    display_name = name if payload.consent_public else "Anonymous User"
+
+    entry = FeedbackEntry(
+        name=display_name,
+        role=role,
+        rating=rating,
+        comment=comment,
+        consent_public=bool(payload.consent_public),
+        approved=False,  # Requires moderation before appearing publicly
+    )
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+
+    return {
+        "id": entry.id,
+        "approved": entry.approved,
+        "message": "Thanks! Your review was submitted and is pending approval.",
+    }
+
+
+@app.get("/api/v1/feedback")
+def list_approved_feedback(db: Session = Depends(get_db)):
+    rows = (
+        db.query(FeedbackEntry)
+        .filter(FeedbackEntry.approved.is_(True))
+        .order_by(FeedbackEntry.id.desc())
+        .limit(12)
+        .all()
+    )
+    return [
+        {
+            "id": r.id,
+            "name": r.name,
+            "role": r.role,
+            "rating": r.rating,
+            "comment": r.comment,
+            "created_at": r.created_at.isoformat() if r.created_at else "",
+        }
+        for r in rows
+    ]
+
+
+@app.patch("/api/v1/feedback/{feedback_id}/approve")
+def set_feedback_approval(
+    feedback_id: int, payload: FeedbackApprovalUpdate, db: Session = Depends(get_db)
+):
+    entry = db.query(FeedbackEntry).filter(FeedbackEntry.id == feedback_id).first()
+    if not entry:
+        raise HTTPException(status_code=404, detail="Feedback entry not found")
+    entry.approved = bool(payload.approved)
+    db.commit()
+    return {"id": entry.id, "approved": entry.approved}    
